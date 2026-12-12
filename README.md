@@ -41,6 +41,8 @@ are known, and every terminal has a characteristic response timing.
 | `detect.py` | Four rule-based detectors and one unsupervised window model |
 | `evaluate.py` | Window-level detection rate and false-alarm count |
 | `demo.py` | End-to-end scenario and timeline plot |
+| `edge.py` | ONNX export of the window model and an ONNX Runtime scorer |
+| `bench.py` | Export, parity check against scikit-learn, latency benchmark |
 
 ## Results
 
@@ -62,6 +64,30 @@ Each rule detector covers the attack it was designed for, plus some overlap.
 For example, flooding repeats a transfer, so its duplicated counters also
 trip the freshness check. The window model covers all four with one
 mechanism.
+
+## Edge deployment (ONNX)
+
+The window model exports to a self-contained ONNX file. It's a hand-built
+graph of 11 standard operators: standardise, distances to the stored clean
+windows, the k smallest, their mean, and a threshold. The clean reference
+windows are embedded as a constant, so the file is the entire model. Any
+device with ONNX Runtime can run it, with no Python ML stack needed.
+
+```bash
+python -m bus_sentinel.bench --out models/window_model.onnx
+```
+
+| Check | Result |
+|---|---|
+| Model size | 29 KiB (1,200 reference windows) |
+| Max score difference vs scikit-learn | 2.1e-05 |
+| Anomaly decisions identical | Yes (600 of 600 windows) |
+| scikit-learn latency, 1 window (p50 / p99) | 316 / 834 µs |
+| ONNX Runtime latency, 1 window (p50 / p99) | 56 / 116 µs |
+
+Measured on a cloud x86 vCPU with ONNX Runtime limited to one thread. A
+window is 100 ms long, so inference takes well under 0.1% of the time
+budget. Embedded ARM numbers are still to come (see roadmap).
 
 ## Quick start
 
@@ -102,7 +128,8 @@ pytest
 
 ## Roadmap
 
-- [ ] Export the window model to ONNX and benchmark inference with ONNX Runtime on an ARM board
+- [x] Export the window model to ONNX and verify parity with scikit-learn
+- [ ] Benchmark ONNX Runtime inference on an ARM board (Raspberry Pi / Zynq)
 - [ ] Generate traffic through [deterministic-message-bus](https://github.com/RakshithaR96/deterministic-message-bus) as the scheduling engine
 - [ ] Model bus A/B redundancy, message errors and retries
 - [ ] Stealthier attacks: rate-matched flooding, timing-matched spoofing
