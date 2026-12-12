@@ -1,4 +1,6 @@
 numpy>=1.26
 scikit-learn>=1.4
 matplotlib>=3.8
+onnx>=1.15
+onnxruntime>=1.17
 pytest>=8
