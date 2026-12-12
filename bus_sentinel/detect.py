@@ -172,9 +172,9 @@ class WindowAnomalyDetector:
         features, _ = self.features(messages)
         self.mean = features.mean(axis=0)
         self.std = np.maximum(features.std(axis=0), self.std_floor)
-        scaled = (features - self.mean) / self.std
-        self.index = NearestNeighbors(n_neighbors=self.k + 1).fit(scaled)
-        distances, _ = self.index.kneighbors(scaled)
+        self.train_scaled = (features - self.mean) / self.std
+        self.index = NearestNeighbors(n_neighbors=self.k + 1).fit(self.train_scaled)
+        distances, _ = self.index.kneighbors(self.train_scaled)
         train_scores = distances[:, 1:].mean(axis=1)  # skip each window's distance to itself
         self.threshold = float(train_scores.max()) * self.margin
         return self
